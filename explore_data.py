@@ -1,4 +1,5 @@
 import pandas as pd
+from narwhals.stable.v1.selectors import categorical
 
 df = pd.read_parquet('data/raw/poland_used_cars_otomoto_290k.parquet')
 
@@ -126,3 +127,182 @@ print("Power below 30 HP:",(selected_df["power_hp"] < 30).sum())
 print("Power above 1000 HP:",(selected_df["power_hp"] > 1000).sum())
 print("Price below 1000 PLN:",(selected_df["price_pln"] < 1000).sum())
 print("Price above 1000000 PLN:", (selected_df["price_pln"] > 1000000).sum())
+
+print("\nCars with unusually high power:")
+print(selected_df[selected_df["power_hp"] > 1000]
+      .sort_values("power_hp", ascending=False)
+      .head(10).to_string())
+
+print("\nCars with unusually low power:")
+print(selected_df[selected_df["power_hp"] < 30]
+      .sort_values("power_hp")
+      .head(10).to_string())
+
+print("\nCars with unusually low prices:")
+print(selected_df[selected_df["price_pln"] < 1000]
+      .sort_values("price_pln")
+      .head(10).to_string())
+
+rows_before = len(selected_df)
+selected_df = selected_df[
+    (selected_df["year"].between(1950,2026)) &
+    (selected_df["mileage_km"].between(0,1000000)) &
+    (selected_df["power_hp"].between(30,1000)) &
+    (selected_df["price_pln"] >=1000)
+].copy()
+
+print("\nRemoved suspicious rows:")
+print(rows_before - len(selected_df))
+print("\nDataset shape after cleaning:")
+print(selected_df.shape)
+
+print("\nZero engine capacity by fuel type:")
+print(selected_df[selected_df["engine_capacity"] == 0]
+      ["fuel_type"].value_counts())
+
+print("\nCars with engine capacity above 8000:")
+print(selected_df[selected_df["engine_capacity"] > 8000]
+      .to_string())
+
+rows_before = len(selected_df)
+
+invalid_engine = (
+    (selected_df["engine_capacity"] > 8000) &
+    (selected_df["fuel_type"] == "Diesel")
+)
+
+selected_df = selected_df[~invalid_engine].copy()
+
+print("\nRemoved suspicious engine records:")
+print(rows_before - len(selected_df))
+
+print("\nDataset shape:")
+print(selected_df.shape)
+
+categorical_columns = [
+    "make",
+    "model",
+    "fuel_type",
+    "transmission",
+    "body_type"
+]
+
+print("\nNumber of unique categories:")
+print(selected_df[categorical_columns].nunique())
+
+print("\nTop 15 car brands:")
+print(selected_df["make"].value_counts().head(15))
+
+print("\nFuel types:")
+print(selected_df["fuel_type"].value_counts())
+
+print("\nTransmission types:")
+print(selected_df["transmission"].value_counts())
+
+print("\nEmpty categorical values:")
+
+for column in categorical_columns:
+    empty_count = selected_df[column].str.strip().eq("").sum()
+    print(column, ":", empty_count)
+
+rows_before = len(selected_df)
+
+for column in categorical_columns:
+    selected_df[column] = selected_df[column].str.strip()
+
+selected_df = selected_df[
+    (selected_df["model"] != "") &
+    (selected_df["transmission"] != "")
+].copy()
+
+selected_df["body_type"] = selected_df["body_type"].replace("", "Unknown")
+
+print("\nRemoved rows:")
+print(rows_before - len(selected_df))
+
+print("\nUnknown body types:")
+print((selected_df["body_type"] == "Unknown").sum())
+
+print("\nRemaining empty categorical values:")
+
+for column in categorical_columns:
+    print(column, ":", selected_df[column].eq("").sum())
+
+print("\nDataset shape:")
+print(selected_df.shape)
+
+fuel_mapping = {
+    "Benzyna": "Petrol",
+    "Diesel": "Diesel",
+    "Hybryda": "Hybrid",
+    "Hybryda Plug-in": "Plug-in Hybrid",
+    "Benzyna+LPG": "Petrol + LPG",
+    "Elektryczny": "Electric",
+    "Benzyna+CNG": "Petrol + CNG",
+    "Wodór": "Hydrogen",
+    "Etanol": "Ethanol"
+}
+transmission_mapping = {
+    "Automatyczna": "Automatic",
+    "Manualna": "Manual"
+}
+selected_df["fuel_type"] = selected_df["fuel_type"].replace(fuel_mapping)
+selected_df["transmission"] = selected_df["transmission"].replace(transmission_mapping)
+
+print("\nUpdated fuel types:")
+print(selected_df["fuel_type"].value_counts())
+
+print("\nUpdated transmission types:")
+print(selected_df["transmission"].value_counts())
+
+print("\nBody types:")
+print(selected_df["body_type"].value_counts())
+
+body_mapping = {
+    "Kombi": "Estate",
+    "Kompakt": "Compact",
+    "Auta miejskie": "City Car",
+    "Auta małe": "Small Car",
+    "Kabriolet": "Convertible",
+    "Furgon (blaszak)": "Panel Van",
+    "Inne": "Other",
+    "Pick-up": "Pickup"
+}
+
+selected_df["body_type"] = selected_df["body_type"].replace(body_mapping)
+
+print("\nUpdated body types:")
+print(selected_df["body_type"].value_counts())
+
+print("\nDataset shape:")
+print(selected_df.shape)
+
+print("\nFinal dataset shape:")
+print(selected_df.shape)
+
+print("\nTotal missing values:")
+print(selected_df.isnull().sum().sum())
+
+print("\nTotal duplicate rows:")
+print(selected_df.duplicated().sum())
+
+print("\nTotal empty categorical values:")
+print(selected_df[categorical_columns].eq("").sum().sum())
+
+print("\nFinal data types:")
+print(selected_df.dtypes)
+
+print("\nFinal dataset sample:")
+print(selected_df.sample(5, random_state=42).to_string())
+
+from pathlib import Path
+Path("data/processed").mkdir(parents=True, exist_ok=True)
+
+selected_df.to_parquet(
+    "data/processed/cleaned_cars.parquet",
+    index=False
+)
+print("\nCleaned dataset saved!!")
+
+
+
