@@ -13,6 +13,7 @@ import seaborn as sns
 from sklearn.tree import DecisionTreeRegressor
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestRegressor
+from xgboost import XGBRegressor
 
 df = pd.read_parquet("data/processed/cleaned_cars.parquet")
 
@@ -201,10 +202,42 @@ print("MAE:",round(forest_mae, 2))
 print("RMSE:",round(forest_rmse, 2))
 print("R2 Score:",round(forest_r2, 4))
 
+xgb_model = Pipeline([
+    ("preprocessor", clone(preprocessor)),
+    ("regressor", XGBRegressor(
+        n_estimators=250,
+        max_depth=7,
+        learning_rate=0.08,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        objective="reg:squarederror",
+        tree_method="hist",
+        random_state=42,
+        n_jobs=2
+    ))
+])
+
+print("\nTraining XGB Model...")
+xgb_model.fit(X_fit, y_fit)
+print("Model Training Completed.")
+
+xgb_predictions=xgb_model.predict(X_val)
+
+xgb_mae = mean_absolute_error(y_val,xgb_predictions)
+xgb_rmse = np.sqrt(mean_squared_error(y_val,xgb_predictions))
+
+xgb_r2 = r2_score(y_val,xgb_predictions)
+
+print("\nXGB Results:")
+print("MAE:",round(xgb_mae, 2))
+print("RMSE:",round(xgb_rmse, 2))
+print("R2 Score:",round(xgb_r2, 4))
+
 models=[
     ("Linear Regression", linear_model, linear_mae),
     ("Decision Tree", tree_model, tree_mae),
-    ("Random Forest", forest_model, forest_mae)
+    ("Random Forest", forest_model, forest_mae),
+    ("XGBoost", xgb_model, xgb_mae)
 ]
 
 results=[]
@@ -227,3 +260,4 @@ results_df = pd.DataFrame(results)
 
 print("\nModel Comparison:")
 print(results_df.round(2).to_string(index=False))
+
