@@ -21,3 +21,5 @@ data/raw/
 *.joblib
 
 data/processed/
+
+models/*.joblib

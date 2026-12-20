@@ -36,3 +36,20 @@ The validation MAE improved by 12.08% compared
 to the initial XGBoost model.
 
 The test dataset was not used during hyperparameter tuning.
+
+## Final Test Results
+
+The selected XGBoost model was trained on 80% of
+the dataset and evaluated on the remaining 20%.
+
+| Metric | Result |
+|---|---|
+| MAE | 12219.43 PLN |
+| RMSE | 32768.72 PLN |
+| R2 Score | 0.906 |
+| Median Absolute Error | 5853.79 PLN |
+| Predictions within 10000 PLN error | 67.82% |
+| Negative Predictions | 0 |
+
+The model performs well overall but can produce
+large errors for rare and expensive luxury cars.
